@@ -27,6 +27,33 @@ public class DomExtendTest
     }
 
     [Fact]
+    public void DeserializeObjectAndReplaceNestedObjectWithString()
+    {
+        var obj = JsonSerializer.Deserialize<DObject>("""{"foo":{"in":["a","b"]}}""")!;
+        obj["foo"] = "c";
+
+        Assert.Equal("""{"foo":"c"}""", JsonSerializer.Serialize<DObject>(obj));
+    }
+
+    [Fact]
+    public void DeserializeMapAndReplaceNestedArrayWithString()
+    {
+        var map = JsonSerializer.Deserialize<DMap>("""{"foo":["a","b"]}""")!;
+        map[0] = new("foo", "c");
+
+        Assert.Equal("""{"foo":"c"}""", JsonSerializer.Serialize(map));
+    }
+
+    [Fact]
+    public void DeserializeArrayAndReplaceNestedArrayWithString()
+    {
+        var arr = JsonSerializer.Deserialize<DArray>("""[["a","b"],"d"]""")!;
+        arr[0] = "c";
+
+        Assert.Equal("""["c","d"]""", JsonSerializer.Serialize(arr));
+    }
+
+    [Fact]
     public void DomJsonParse()
     {
         var json = """{"A":1,"B":true}"""u8;

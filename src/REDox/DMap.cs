@@ -430,11 +430,6 @@ public sealed partial class DMap : DContainer, IList<KeyValuePair<DValue, DValue
         base.Release();
     }
 
-    public static implicit operator DElement(DMap value)
-    {
-        return value._element;
-    }
-
     public DObject AsObject()
     {
         ThrowIfInvalid();

@@ -184,6 +184,6 @@ public abstract class DContainer : IDoxNode
     public static implicit operator DElement(DContainer value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return value._element;
+        return value.AsElement();
     }
 }
