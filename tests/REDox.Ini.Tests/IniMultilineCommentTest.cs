@@ -76,7 +76,7 @@ public sealed class IniMultilineCommentTest
         root["s"].LeadingTrivia.AddLast(" first\r\nsecond\rthird\n", TriviaKind.LineComment);
         root["s"].ReplaceWith("off");
 
-        Assert.Equal($"# header\n{marker} first\n{marker}second\n{marker}third\ns=off", root.ToIni(
+        Assert.Equal($"# header\n{marker} first\n{marker}second\n{marker}third\ns=off\n", root.ToIni(
             new IniWriteOptions { PreserveTrivia = true, CommentStyle = style, NewLine = "\n" }));
     }
 
