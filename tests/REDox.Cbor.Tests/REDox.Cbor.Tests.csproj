@@ -6,7 +6,7 @@
 
     <ItemGroup>
         <PackageReference Include="PeterO.Cbor" Version="5.0.0-alpha2" />
-        <PackageReference Include="System.Formats.Cbor" Version="11.0.0-preview.5.26302.115" />
+        <PackageReference Include="System.Formats.Cbor" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>
