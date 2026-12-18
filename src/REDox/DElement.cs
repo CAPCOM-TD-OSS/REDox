@@ -60,6 +60,45 @@ public readonly partial struct DElement : IEquatable<DElement>
         return Serializer.DeserializeToInternal(this, returnType, target);
     }
 
+    public T To<T>(T target, SerializerSettings settings)
+    {
+        ThrowIfInvalid();
+
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return Serializer.DeserializeToInternal(this, target, settings);
+    }
+
+    public T? To<T>(SerializerSettings settings)
+    {
+        ThrowIfInvalid();
+
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return Serializer.DeserializeInternal<T>(this, settings);
+    }
+
+    public object? ToObject(Type returnType, SerializerSettings settings)
+    {
+        ThrowIfInvalid();
+
+        ArgumentNullException.ThrowIfNull(returnType);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return Serializer.DeserializeInternal(this, returnType, settings);
+    }
+
+    public object ToObject(Type returnType, object target, SerializerSettings settings)
+    {
+        ThrowIfInvalid();
+
+        ArgumentNullException.ThrowIfNull(returnType);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return Serializer.DeserializeToInternal(this, returnType, target, settings);
+    }
+
     public DToken Token
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

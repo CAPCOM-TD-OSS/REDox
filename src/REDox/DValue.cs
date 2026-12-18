@@ -1734,6 +1734,26 @@ public readonly partial struct DValue : IDoxNode, IEquatable<DValue>
         return AsElement().ToObject(returnType, target);
     }
 
+    public T To<T>(T target, SerializerSettings settings)
+    {
+        return AsElement().To(target, settings);
+    }
+
+    public T? To<T>(SerializerSettings settings)
+    {
+        return AsElement().To<T>(settings);
+    }
+
+    public object? ToObject(Type returnType, SerializerSettings settings)
+    {
+        return AsElement().ToObject(returnType, settings);
+    }
+
+    public object ToObject(Type returnType, object target, SerializerSettings settings)
+    {
+        return AsElement().ToObject(returnType, target, settings);
+    }
+
     public override string? ToString()
     {
         if (Instance is DContainer || Instance is Document)

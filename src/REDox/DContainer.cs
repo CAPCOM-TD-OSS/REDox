@@ -12,7 +12,6 @@ public abstract class DContainer : IDoxNode
 {
     protected int _count;
     protected DElement _element;
-    private int _version;
 
     internal DContainer()
     {
@@ -74,6 +73,8 @@ public abstract class DContainer : IDoxNode
 
     public abstract int Capacity { get; set; }
 
+    internal int Version { get; private set; }
+
     public DElement AsElement()
     {
         ThrowIfInvalid();
@@ -85,18 +86,16 @@ public abstract class DContainer : IDoxNode
         _element = default;
     }
 
-    internal int Version => _version;
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void IncrementVersion()
     {
-        _version++;
+        Version++;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool ValidateValue(int version)
     {
-        return _version == version && IsValid;
+        return Version == version && IsValid;
     }
 
     public T To<T>(T target)
@@ -126,6 +125,37 @@ public abstract class DContainer : IDoxNode
         return Serializer.DeserializeToInternal(_element, returnType, target);
     }
 
+    public T To<T>(T target, SerializerSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ThrowIfInvalid();
+        return Serializer.DeserializeToInternal(_element, target, settings);
+    }
+
+    public T? To<T>(SerializerSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ThrowIfInvalid();
+        return Serializer.DeserializeInternal<T>(_element, settings);
+    }
+
+    public object? ToObject(Type returnType, SerializerSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(returnType);
+        ArgumentNullException.ThrowIfNull(settings);
+        ThrowIfInvalid();
+        return Serializer.DeserializeInternal(_element, returnType, settings);
+    }
+
+    public object ToObject(Type returnType, object target, SerializerSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(returnType);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(settings);
+        ThrowIfInvalid();
+        return Serializer.DeserializeToInternal(_element, returnType, target, settings);
+    }
+
     public void WriteTo(DataWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -142,7 +172,7 @@ public abstract class DContainer : IDoxNode
 
     internal virtual void Release()
     {
-        _version++;
+        Version++;
         _element = default;
     }
 

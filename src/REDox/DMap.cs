@@ -247,13 +247,14 @@ public sealed partial class DMap : DContainer, IList<KeyValuePair<DValue, DValue
         IncrementVersion();
     }
 
-    /// <summary>Exchanges two entries
-    /// <remarks>
-    ///     Trivia remains attached to its existing tokens. Swapping an entry with itself has no effect.
-    ///     Position-bound values for moved entries become invalid; token-based references remain valid.
-    /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">Either index is outside the map.</exception>
-    /// <exception cref="ObjectDisposedException">The map is no longer valid.</exception>
+    /// <summary>
+    ///     Exchanges two entries
+    ///     <remarks>
+    ///         Trivia remains attached to its existing tokens. Swapping an entry with itself has no effect.
+    ///         Position-bound values for moved entries become invalid; token-based references remain valid.
+    ///     </remarks>
+    ///     <exception cref="ArgumentOutOfRangeException">Either index is outside the map.</exception>
+    ///     <exception cref="ObjectDisposedException">The map is no longer valid.</exception>
     public void Swap(int index1, int index2)
     {
         ThrowIfInvalid();

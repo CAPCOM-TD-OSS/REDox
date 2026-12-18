@@ -9,9 +9,9 @@ namespace REDox;
 
 public abstract class Serializer
 {
-    protected internal static TValue? DeserializeInternal<TValue>(DElement element)
+    protected internal static TValue? DeserializeInternal<TValue>(DElement element, SerializerSettings? settings = null)
     {
-        var reader = new DataReader(element);
+        var reader = settings == null ? new DataReader(element) : new DataReader(element, settings);
 
         try
         {
@@ -26,12 +26,13 @@ public abstract class Serializer
         }
     }
 
-    protected internal static object? DeserializeInternal(DElement element, Type type)
+    protected internal static object? DeserializeInternal(DElement element, Type type,
+        SerializerSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(type);
 
-        var converter = element.Document.Settings.GetConverter(type);
-        var reader = new DataReader(element);
+        var reader = settings == null ? new DataReader(element) : new DataReader(element, settings);
+        var converter = reader.Settings.GetConverter(type);
 
         try
         {
@@ -45,11 +46,12 @@ public abstract class Serializer
         }
     }
 
-    protected internal static TValue DeserializeToInternal<TValue>(DElement element, TValue target)
+    protected internal static TValue DeserializeToInternal<TValue>(DElement element, TValue target,
+        SerializerSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        var reader = new DataReader(element);
+        var reader = settings == null ? new DataReader(element) : new DataReader(element, settings);
 
         try
         {
@@ -71,13 +73,14 @@ public abstract class Serializer
         }
     }
 
-    protected internal static object DeserializeToInternal(DElement element, Type type, object target)
+    protected internal static object DeserializeToInternal(DElement element, Type type, object target,
+        SerializerSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(target);
 
-        var converter = element.Document.Settings.GetConverter(type);
-        var reader = new DataReader(element);
+        var reader = settings == null ? new DataReader(element) : new DataReader(element, settings);
+        var converter = reader.Settings.GetConverter(type);
 
         try
         {

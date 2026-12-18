@@ -13,7 +13,7 @@ public readonly ref struct DataReader
     private readonly DElement _element;
     private readonly ReferenceResolver? _referenceResolver;
 
-    public SerializerSettings Settings => Document.Settings;
+    public SerializerSettings Settings { get; }
 
     public Document Document => _element.Document;
 
@@ -26,9 +26,16 @@ public readonly ref struct DataReader
         return GetToken(tokenId).Kind == DTokenKind.Null;
     }
 
-    public DataReader(DElement element)
+    public DataReader(DElement element) : this(element, element.Document.Settings)
     {
+    }
+
+    public DataReader(DElement element, SerializerSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
         _element = element;
+        Settings = settings;
 
         if (Settings.PreserveReferencesHandling != PreserveReferencesHandling.None)
         {
@@ -50,7 +57,7 @@ public readonly ref struct DataReader
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public T? ReadValue<T>(uint tokenId, T? existingValue)
     {
-        var converter = Document.Settings.GetRootConverter<T>();
+        var converter = Settings.GetRootConverter<T>();
 
         if (converter is DataConverter<T> conv)
         {
@@ -63,7 +70,7 @@ public readonly ref struct DataReader
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public object? ReadObject(uint tokenId, Type outputType, object? existingValue)
     {
-        return Document.Settings.GetConverter(outputType).ReadObject(in this, outputType, tokenId, existingValue);
+        return Settings.GetConverter(outputType).ReadObject(in this, outputType, tokenId, existingValue);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -328,10 +335,10 @@ public readonly ref struct DataReader
             Target = instance
         };
 
-        if (Document.Settings.Error != null)
+        if (Settings.Error != null)
         {
             var args = new SerializationErrorEventArgs(error);
-            Document.Settings.Error(Document, args);
+            Settings.Error(Document, args);
             if (args.Handled)
             {
                 return;

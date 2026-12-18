@@ -635,9 +635,14 @@ sealed class ArrayConverter : DataConverterFactory
                 }
 
                 var rootElement = reader.RootElement;
+                var readerSettings = reader.Settings;
 
                 Parallel.For(0, count, _parallelOptions,
-                    index => { list[index] = _converter.Read(new DataReader(rootElement), src[index], list[index]); });
+                    index =>
+                    {
+                        list[index] = _converter.Read(new DataReader(rootElement, readerSettings), src[index],
+                            list[index]);
+                    });
 
                 ArrayPool<uint>.Shared.Return(src);
             }
