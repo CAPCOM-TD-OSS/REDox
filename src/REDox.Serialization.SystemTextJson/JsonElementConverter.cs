@@ -10,9 +10,9 @@ public sealed class JsonElementConverter : DataConverter<JsonElement>
 {
     public override JsonElement Read(in DataReader reader, uint tokenId, JsonElement existingValue)
     {
-        var json = Json.JsonDocument.Encode(reader.ReadElement(tokenId));
+        using var cache = Utf8Scratch.Rent();
 
-        var utf8JsonReader = new Utf8JsonReader(json);
+        var utf8JsonReader = new Utf8JsonReader(cache.Value.Encode(reader.ReadElement(tokenId)));
 
         return JsonElement.ParseValue(ref utf8JsonReader);
     }

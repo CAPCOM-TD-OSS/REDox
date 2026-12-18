@@ -67,9 +67,9 @@ sealed class ObjectConverter : DataConverter<object>
             return null;
         }
 
-        var json = Json.JsonDocument.Encode(reader.ReadElement(tokenId));
+        using var cache = Utf8Scratch.Rent();
 
-        var utf8JsonReader = new Utf8JsonReader(json);
+        var utf8JsonReader = new Utf8JsonReader(cache.Value.Encode(reader.ReadElement(tokenId)));
 
         if (_toNode)
         {

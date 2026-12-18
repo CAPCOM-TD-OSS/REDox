@@ -58,18 +58,16 @@ public sealed class JsonConverterAdapter : DataConverterFactory
 
         public override T ReadAsPropertyName(in DataReader reader, uint tokenId)
         {
-            var propertyName = reader.ReadString(tokenId);
-            var buffer = new ArrayBufferWriter<byte>();
+            using var cache = Utf8Scratch.Rent();
+            var scratch = cache.Value;
 
-            using (var utf8Writer = new Utf8JsonWriter(buffer))
-            {
-                utf8Writer.WriteStartObject();
-                utf8Writer.WritePropertyName(propertyName);
-                utf8Writer.WriteNullValue();
-                utf8Writer.WriteEndObject();
-            }
+            scratch.Writer.WriteStartObject();
+            scratch.Writer.WritePropertyName(reader.ReadUtf8String(tokenId));
+            scratch.Writer.WriteNullValue();
+            scratch.Writer.WriteEndObject();
+            scratch.Writer.Flush();
 
-            var utf8Reader = new Utf8JsonReader(buffer.WrittenSpan);
+            var utf8Reader = new Utf8JsonReader(scratch.Buffer.WrittenSpan);
 
             if (!utf8Reader.Read() || utf8Reader.TokenType != JsonTokenType.StartObject)
             {
@@ -91,17 +89,16 @@ public sealed class JsonConverterAdapter : DataConverterFactory
                 throw new JsonException();
             }
 
-            var buffer = new ArrayBufferWriter<byte>();
+            using var cache = Utf8Scratch.Rent();
+            var scratch = cache.Value;
 
-            using (var utf8Writer = new Utf8JsonWriter(buffer))
-            {
-                utf8Writer.WriteStartObject();
-                _converter.WriteAsPropertyName(utf8Writer, value, _options);
-                utf8Writer.WriteNullValue();
-                utf8Writer.WriteEndObject();
-            }
+            scratch.Writer.WriteStartObject();
+            _converter.WriteAsPropertyName(scratch.Writer, value, _options);
+            scratch.Writer.WriteNullValue();
+            scratch.Writer.WriteEndObject();
+            scratch.Writer.Flush();
 
-            var utf8Reader = new Utf8JsonReader(buffer.WrittenSpan);
+            var utf8Reader = new Utf8JsonReader(scratch.Buffer.WrittenSpan);
 
             if (!utf8Reader.Read() || utf8Reader.TokenType != JsonTokenType.StartObject)
             {
@@ -113,30 +110,35 @@ public sealed class JsonConverterAdapter : DataConverterFactory
                 throw new JsonException();
             }
 
-            writer.WriteString(utf8Reader.GetString() ?? throw new JsonException());
+            if (!utf8Reader.ValueIsEscaped && !utf8Reader.HasValueSequence)
+            {
+                writer.WriteString(utf8Reader.ValueSpan);
+            }
+            else
+            {
+                writer.WriteString(utf8Reader.GetString() ?? throw new JsonException());
+            }
         }
 
         public override T? Read(in DataReader reader, uint tokenId, T? existingValue)
         {
             var token = reader.GetToken(tokenId);
 
-            // Scalars are re-encoded into a reusable scratch buffer instead of materializing a JSON byte[].
+            using var cache = Utf8Scratch.Rent();
+            var scratch = cache.Value;
+
+            // Everything is re-encoded into a reusable scratch buffer instead of materializing a JSON byte[].
             if (IsFastReadKind(token))
             {
-                using var cache = Helper.InstanceCache<Scratch>.Get(static () => new Scratch());
-                var scratch = cache.Value;
-
-                scratch.Reset();
                 WriteScalar(scratch.Writer, reader, tokenId, token);
                 scratch.Writer.Flush();
-
-                var scalarReader = new Utf8JsonReader(scratch.Buffer.WrittenSpan);
-
-                return ReadCore(ref scalarReader);
+            }
+            else
+            {
+                scratch.Encode(reader.ReadElement(tokenId));
             }
 
-            var json = Json.JsonDocument.Encode(reader.ReadElement(tokenId));
-            var utf8Reader = new Utf8JsonReader(json);
+            var utf8Reader = new Utf8JsonReader(scratch.Buffer.WrittenSpan);
 
             return ReadCore(ref utf8Reader);
         }
@@ -164,10 +166,9 @@ public sealed class JsonConverterAdapter : DataConverterFactory
                 return;
             }
 
-            using var cache = Helper.InstanceCache<Scratch>.Get(static () => new Scratch());
+            using var cache = Utf8Scratch.Rent();
             var scratch = cache.Value;
 
-            scratch.Reset();
             _converter.Write(scratch.Writer, value!, _options);
             scratch.Writer.Flush();
 
@@ -278,41 +279,6 @@ public sealed class JsonConverterAdapter : DataConverterFactory
             }
 
             return true;
-        }
-    }
-
-    /// <summary>A reusable buffer and writer pair, pooled through <see cref="Helper.InstanceCache{T}"/>.</summary>
-    private sealed class Scratch : IDisposable
-    {
-        private const int MaxRetainedCapacity = 64 * 1024;
-
-        public ArrayBufferWriter<byte> Buffer { get; private set; } = new();
-
-        public Utf8JsonWriter Writer { get; }
-
-        public Scratch()
-        {
-            Writer = new Utf8JsonWriter(Buffer);
-        }
-
-        public void Reset()
-        {
-            // Drop oversized buffers so a single large value doesn't keep the pooled instance large.
-            if (Buffer.Capacity > MaxRetainedCapacity)
-            {
-                Buffer = new ArrayBufferWriter<byte>();
-            }
-            else
-            {
-                Buffer.ResetWrittenCount();
-            }
-
-            Writer.Reset(Buffer);
-        }
-
-        public void Dispose()
-        {
-            Writer.Dispose();
         }
     }
 }

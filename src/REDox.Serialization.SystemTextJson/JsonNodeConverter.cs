@@ -49,9 +49,10 @@ public sealed class JsonNodeConverter : DataConverterFactory
     {
         var token = reader.GetToken(tokenId);
 
-        var json = JsonDocument.Encode(reader.ReadElement(tokenId));
+        using var cache = Utf8Scratch.Rent();
 
-        return JsonNode.Parse(json);
+        // JsonNode.Parse copies what it needs, so the pooled buffer can be reused afterwards.
+        return JsonNode.Parse(cache.Value.Encode(reader.ReadElement(tokenId)));
     }
 
     private static void WriteJsonObject(DataWriter writer, JsonObject value)
