@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using REDox.Serialization.Converters;
 using REDox.Serialization.Metadata;
 
@@ -61,13 +62,7 @@ public class SystemTextJsonSerializerSettings : SerializerSettings
         options = options ?? JsonSerializerOptions.Default;
         _options = options;
 
-        //Not implement
-        //options.RespectNullableAnnotations
-        //options.RespectRequiredConstructorParameters
-        //options.TypeInfoResolver
-        //options.TypeInfoResolverChain
-        //options.AllowDuplicateProperties
-        //options.AllowOutOfOrderMetadataProperties
+        ThrowIfUnsupportedOptions(options);
 
         var nullValue = NullValueHandling.Include;
         var defaultValue = DefaultValueHandling.Include;
@@ -169,6 +164,64 @@ public class SystemTextJsonSerializerSettings : SerializerSettings
     }
 
     public JsonUnknownTypeHandling UnknownTypeHandling { get; init; }
+
+    // These options change the contract or validation behavior but are not implemented. Fail instead of
+    // silently producing output or accepting input that System.Text.Json would not.
+    private static void ThrowIfUnsupportedOptions(JsonSerializerOptions options)
+    {
+        if (options.RespectNullableAnnotations)
+        {
+            ThrowUnsupported(nameof(JsonSerializerOptions.RespectNullableAnnotations));
+        }
+
+        if (!options.AllowDuplicateProperties)
+        {
+            ThrowUnsupported(nameof(JsonSerializerOptions.AllowDuplicateProperties));
+        }
+
+        if (options.AllowOutOfOrderMetadataProperties)
+        {
+            ThrowUnsupported(nameof(JsonSerializerOptions.AllowOutOfOrderMetadataProperties));
+        }
+
+        if (!IsDefaultTypeInfoResolver(options.TypeInfoResolver))
+        {
+            ThrowUnsupported(nameof(JsonSerializerOptions.TypeInfoResolver));
+        }
+    }
+
+    // Only the unmodified reflection-based resolver matches how this adapter builds contracts.
+    // TypeInfoResolverChain is not read directly because accessing it mutates the caller's options.
+    private static bool IsDefaultTypeInfoResolver(IJsonTypeInfoResolver? resolver)
+    {
+        if (resolver == null)
+        {
+            return true;
+        }
+
+        if (resolver is IList<IJsonTypeInfoResolver> chain)
+        {
+            foreach (var item in chain)
+            {
+                if (!IsDefaultTypeInfoResolver(item))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return resolver.GetType() == typeof(DefaultJsonTypeInfoResolver) &&
+               ((DefaultJsonTypeInfoResolver)resolver).Modifiers.Count == 0;
+    }
+
+    private static void ThrowUnsupported(string optionName)
+    {
+        throw new NotSupportedException(
+            $"JsonSerializerOptions.{optionName} is not supported by {nameof(SystemTextJsonSerializerSettings)}. " +
+            "Use the default value instead.");
+    }
 
     protected internal override ReferenceResolver CreateReferenceResolver()
     {
@@ -330,10 +383,17 @@ public class SystemTextJsonSerializerSettings : SerializerSettings
             isPolymorphic = true;
         }
 
+        var constructor = GetConstructor(type);
+
+        if (_options.RespectRequiredConstructorParameters && constructor != null)
+        {
+            MarkRequiredConstructorParameters(constructor, dataProps);
+        }
+
         var dataContract = new DataContract(type, this)
         {
             Properties = dataProps.OrderBy(v => v, Comparer.Instance).ToList(),
-            Constructor = GetConstructor(type),
+            Constructor = constructor,
             AlwaysWriteTypeDiscriminator = alwaysWriteTypeDiscriminator,
             UnknownDerivedTypeHandling = unknownDerivedTypeHandling,
             IgnoreUnrecognizedTypeDiscriminators = ignoreUnrecognizedTypeDiscriminators,
@@ -348,6 +408,31 @@ public class SystemTextJsonSerializerSettings : SerializerSettings
         };
 
         return dataContract;
+    }
+
+    // A constructor parameter without a default value must be present in the JSON.
+    // Parameters are bound to members with the same rule the object converters use.
+    private static void MarkRequiredConstructorParameters(ConstructorInfo constructor, List<DataProperty> dataProps)
+    {
+        foreach (var parameter in constructor.GetParameters())
+        {
+            if (parameter.HasDefaultValue)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < dataProps.Count; i++)
+            {
+                var prop = dataProps[i];
+
+                if (string.Equals(prop.Info.Name, parameter.Name, StringComparison.OrdinalIgnoreCase) &&
+                    parameter.ParameterType.IsAssignableFrom(prop.PropertyType))
+                {
+                    dataProps[i] = prop with { IsRequired = true };
+                    break;
+                }
+            }
+        }
     }
 
     protected override DataConverter ResolveConverter(Type type)
